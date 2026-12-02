@@ -1,4 +1,5 @@
 import type { ConnectionState, WASocket } from '@whiskeysockets/baileys';
+import { setTimeout as sleep } from 'node:timers/promises';
 import QRCode from 'qrcode';
 import { env } from '../config/env.js';
 import { logger as rootLogger } from '../config/logger.js';
@@ -41,6 +42,24 @@ class WhatsAppConnection {
   }
 
   getSocket(): WASocket | null {
+    return this.#socket;
+  }
+
+  /** Tunggu sampai terhubung; melempar error kalau stop/logout/timeout. */
+  async waitForConnected(timeoutMs = 30_000): Promise<WASocket> {
+    const deadline = Date.now() + timeoutMs;
+
+    while (!this.isConnected()) {
+      if (this.#status === 'stopped' || this.#status === 'logged-out' || this.#status === 'disconnected') {
+        throw new Error(`WhatsApp tidak terhubung (status: ${this.#status})`);
+      }
+      if (Date.now() > deadline) {
+        throw new Error('Timeout menunggu koneksi WhatsApp');
+      }
+      await sleep(500);
+    }
+
+    if (!this.#socket) throw new Error('WhatsApp tidak terhubung');
     return this.#socket;
   }
 

@@ -1,5 +1,12 @@
+import { serve } from '@hono/node-server';
+import { app } from './app.js';
+import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { whatsapp } from './whatsapp/connection.js';
+
+const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+  logger.info({ port: info.port, env: env.NODE_ENV }, 'HTTP server berjalan');
+});
 
 let shuttingDown = false;
 
@@ -13,6 +20,8 @@ async function shutdown(signal: string): Promise<void> {
     process.exit(1);
   }, 10_000);
   forceExit.unref();
+
+  await new Promise<void>((resolve) => server.close(() => resolve()));
 
   try {
     await whatsapp.stop();
@@ -33,6 +42,3 @@ process.on('unhandledRejection', (reason) => {
 
 logger.info('Memulai koneksi WhatsApp...');
 await whatsapp.start();
-
-const { status } = whatsapp.snapshot();
-logger.info({ status }, 'Phase 2: connection manager aktif (HTTP API menyusul di Phase 4)');
